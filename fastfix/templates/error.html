@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{ code }} · FASTFix{% endblock %}
+{% macro error_card() %}
+<section class="error-card">
+  <span class="summary-icon amber">{{ ui.icon('alert', 24) }}</span>
+  <h1>{{ 'Page unavailable' if code == 404 else 'Access required' if code == 403 else 'Something needs attention' }}</h1>
+  <p>{{ error }}</p>
+  <a class="button primary" href="{{ '/reports' if actor else '/login' }}">{{ 'Back to reports' if actor else 'Back to sign in' }}</a>
+</section>
+{% endmacro %}
+{% block content %}{{ error_card() }}{% endblock %}
+{% block public %}<div class="standalone"><a class="brand" href="/login">{{ ui.brand() }}</a>{{ error_card() }}</div>{% endblock %}

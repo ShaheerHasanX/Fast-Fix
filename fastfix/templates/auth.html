@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block public %}
+<div class="auth-shell">
+  <div class="auth-main">
+    <a class="brand" href="/login" aria-label="FASTFix home">{{ ui.brand() }}</a>
+    <div class="auth-form">
+      {% block auth_form %}{% endblock %}
+    </div>
+    <p class="auth-footer">FAST Campus <span>·</span> Facilities & IT</p>
+  </div>
+  <aside class="auth-aside" aria-label="FASTFix campus map preview">
+    <div class="auth-aside-inner">
+      <p class="auth-eyebrow"><span></span> FAST Campus</p>
+      <h2>Campus fault reporting</h2>
+      <p>Pin the location, add a photo, and follow your report from submission through verification.</p>
+      <div class="auth-map-card">
+        <div class="auth-map-heading">{{ ui.icon('pin', 16) }} <strong>Campus layout</strong><small>Sample map</small></div>
+        <div class="auth-map" aria-label="Sample layout showing Academic Block, Labs, Library and Services" role="img">
+          <span class="auth-road road-a"></span><span class="auth-road road-b"></span><span class="auth-road road-c"></span>
+          <span class="auth-block block-a">Academic Block</span><span class="auth-block block-b">Labs</span>
+          <span class="auth-block block-c">Library</span><span class="auth-block block-d">Services</span>
+          <span class="auth-map-pin">{{ ui.icon('pin', 22) }}</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

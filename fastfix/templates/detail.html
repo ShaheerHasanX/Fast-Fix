@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% import 'location_fields.html' as location_fields %}
+{% block title %}{{ report.id|report_code }} · FASTFix{% endblock %}
+{% block location %}{{ report.id|report_code }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js" defer></script>
+<script src="/static/campus-map.js" defer></script>
+{% endblock %}
+{% block content %}
+{% set editable = report.status in ('submitted', 'assigned', 'in_progress', 'returned') %}
+{% set repairable = report.status in ('assigned', 'in_progress', 'returned') %}
+<a class="back-link" href="/reports">{{ ui.icon('back', 18) }} {{ 'My reports' if actor.role_code == 'reporter' else 'Assigned work' if actor.role_code == 'responder' else 'Report queue' }}</a>
+<div class="page-heading detail-heading">
+  <div><p class="report-reference">{{ report.id|report_code }} <span>·</span> {{ report.category }}</p><h1>{{ report.title }}</h1><p>Reported {{ report.created_at|date }} by {{ report.reporter }}</p></div>
+  <div class="heading-status">{{ ui.status_label(report.status) }}</div>
+</div>
+{{ ui.feedback(error) }}
+{% if flag %}
+<div class="feedback feedback-warning">{{ ui.icon('flag', 19) }}<div><strong>Reporter flagged an unresolved issue</strong><p class="preline">{{ flag.reason }}</p></div></div>
+{% endif %}
+<div class="detail-grid">
+  <div class="detail-main">
+    <section class="panel form-panel fault-panel">
+      <h2>Fault details</h2>
+      <p class="preline fault-description">{{ report.description }}</p>
+      <div class="evidence">
+        <a href="/reports/{{ report.id }}/photos/{{ report.before_photo_id }}" target="_blank" rel="noopener" aria-label="Open original fault photo in a new tab"><img src="/reports/{{ report.id }}/photos/{{ report.before_photo_id }}" alt="Original photo of the reported fault"></a>
+        <span>{{ ui.icon('camera', 16) }} Before repair</span>
+      </div>
+    </section>
+    {% if repairs %}
+    <section class="panel form-panel evidence-panel">
+      <h2>Repair evidence</h2>
+      {% for repair in repairs %}
+      <article class="repair-entry">
+        <div class="repair-heading"><div><h3>Repair by {{ repair.responder }}</h3><p>{{ repair.submitted_at|date(true) }}</p></div>{{ ui.status_label(repair.decision or 'awaiting_verification') }}</div>
+        <p class="preline">{{ repair.note }}</p>
+        <div class="evidence">
+          <a href="/reports/{{ report.id }}/photos/{{ repair.after_photo_id }}" target="_blank" rel="noopener" aria-label="Open repair proof in a new tab"><img src="/reports/{{ report.id }}/photos/{{ repair.after_photo_id }}" loading="lazy" alt="Photo showing the repair"></a>
+          <span>{{ ui.icon('camera', 16) }} After repair</span>
+        </div>
+        {% if repair.decision %}<div class="review-note"><strong>{{ 'Verified' if repair.decision == 'verified' else 'Returned' }} by {{ repair.reviewer }}</strong><small>{{ repair.reviewed_at|date(true) }}</small>{% if repair.review_note %}<p class="preline">{{ repair.review_note }}</p>{% endif %}</div>{% endif %}
+      </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <section class="panel form-panel activity-panel">
+      <h2>Activity</h2>
+      <ol class="timeline">
+        {% for event in events %}
+        <li><span class="timeline-dot"></span><div><div class="event-line"><strong>{{ event_labels[event.event] }}</strong><time datetime="{{ event.occurred_at.isoformat() }}">{{ event.occurred_at|date(true) }}</time></div><small>{{ event.actor }}</small>{% if event.note %}<p class="preline">{{ event.note }}</p>{% endif %}</div></li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+  <div class="detail-side">
+    {% if actor.role_code == 'admin' and flag %}
+    <section class="panel form-panel action-panel">
+      <h2>Review reporter flag</h2>
+      <form action="/reports/{{ report.id }}/flag-review" method="post" class="form-stack">
+        {{ ui.csrf_field(csrf) }}<input type="hidden" name="flag_id" value="{{ flag.id }}">
+        <label>Decision<select name="resolution" aria-label="Decision" required><option value="">Choose a decision</option>{% if report.status == 'verified' %}<option value="reopened">Reopen for assignment</option>{% else %}<option value="acknowledged">Acknowledge and keep open</option>{% endif %}<option value="dismissed">Dismiss flag</option></select></label>
+        <label>Review note<textarea name="resolution_note" minlength="10" maxlength="1000" rows="3" required>{{ values.get('resolution_note', '') }}</textarea></label>
+        <button class="button primary" type="submit">Record decision</button>
+      </form>
+    </section>
+    {% endif %}
+    {% if actor.role_code == 'admin' and report.status == 'awaiting_verification' %}
+    <section class="panel form-panel action-panel">
+      <h2>Verify repair</h2>
+      {% if flag %}<p class="field-hint">Review the open flag before verifying this repair.</p>{% endif %}
+      <form action="/reports/{{ report.id }}/review" method="post" class="form-stack" data-repair-review>
+        {{ ui.csrf_field(csrf) }}
+        <input type="hidden" name="repair_id" value="{{ repairs[0].id }}">
+        <label>Decision<select name="decision" aria-label="Decision" required><option value="">Choose a decision</option><option value="verified" {% if flag %}disabled{% endif %} {% if values.get('decision') == 'verified' %}selected{% endif %}>Verify and close report</option><option value="returned" {% if values.get('decision') == 'returned' %}selected{% endif %}>Return to responder</option></select></label>
+        <label>Review note<textarea name="review_note" maxlength="2000" rows="3" placeholder="Required when returning a repair">{{ values.get('review_note', '') }}</textarea></label>
+        <button class="button primary" type="submit">Submit review</button>
+      </form>
+    </section>
+    {% endif %}
+    <section class="panel form-panel action-panel">
+      <h2>{{ 'Assignment' if actor.role_code == 'admin' and editable else 'Report summary' }}</h2>
+      <dl class="detail-list">
+        <div><dt>Priority</dt><dd>{{ ui.priority_label(report.priority) }}</dd></div>
+        <div><dt>{{ 'Last responder' if report.ended_at else 'Responder' }}</dt><dd>{{ report.responder or 'Unassigned' }}</dd></div>
+      </dl>
+      {% if actor.role_code == 'admin' and editable %}
+      {% if not responders %}<p class="field-hint">Add an active responder in <a href="/settings/accounts">Settings</a> to assign this report.</p>{% endif %}
+      <form action="/reports/{{ report.id }}/assign" method="post" class="form-stack">
+        {{ ui.csrf_field(csrf) }}
+        <label>Responder<select name="responder" aria-label="Responder" required><option value="">Choose a responder</option>{% for user in responders %}<option value="{{ user.id }}" {% if values.get('responder', report.responder_id|string if not report.ended_at else '') == user.id|string %}selected{% endif %}>{{ user.full_name }} · {{ user.open_jobs }} open</option>{% endfor %}</select></label>
+        <label>Priority<select name="priority" aria-label="Priority" required>{% for key, value in priorities.items() %}<option value="{{ key }}" {% if values.get('priority', report.priority or 'normal') == key %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+        <button class="button primary" {% if not responders %}disabled{% endif %} type="submit">{{ 'Save assignment' if report.status != 'submitted' else 'Assign responder' }}</button>
+      </form>
+      {% endif %}
+    </section>
+    {% if actor.role_code == 'responder' and repairable %}
+    <section class="panel form-panel action-panel">
+      <h2>Record progress</h2>
+      <form action="/reports/{{ report.id }}/progress" method="post" class="form-stack">
+        {{ ui.csrf_field(csrf) }}
+        <label>Progress note<textarea name="progress_note" maxlength="1000" rows="3" {% if report.status == 'in_progress' %}required{% endif %}>{{ values.get('progress_note', '') }}</textarea></label>
+        <button class="button secondary" type="submit">{{ 'Save progress' if report.status == 'in_progress' else 'Mark in progress' }}</button>
+      </form>
+    </section>
+    <section class="panel form-panel action-panel">
+      <h2>Submit repair</h2>
+      <form action="/reports/{{ report.id }}/repair" method="post" enctype="multipart/form-data" class="form-stack">
+        {{ ui.csrf_field(csrf) }}
+        <label>Repair note<textarea name="repair_note" minlength="10" maxlength="2000" rows="3" placeholder="Describe the work that was completed." required>{{ values.get('repair_note', '') }}</textarea></label>
+        {{ ui.photo_field('After-repair photo', 'after-photo') }}
+        <button class="button primary" type="submit">Send for verification</button>
+      </form>
+    </section>
+    {% endif %}
+    <section class="panel form-panel location-panel">
+      <h2>Location</h2>
+      <p class="location-name">{{ ui.icon('pin', 18) }} {{ report.building }}{% if report.room %}<span>· {{ report.room }}</span>{% endif %}{% if report.floor %}<span>· {{ report.floor }}</span>{% endif %}</p>
+      <div class="campus-map read-map" data-map="show" data-buildings='{{ buildings|tojson }}' data-x="{{ report.pin_x }}" data-y="{{ report.pin_y }}" data-building="{{ report.building_id }}" aria-label="Sample campus map showing the reported location"></div>
+      <p class="field-hint">Sample campus map · X {{ report.pin_x }}, Y {{ report.pin_y }}</p>
+      {% set active_buildings = buildings|selectattr('active')|list %}
+      {% if actor.role_code == 'admin' and report.status != 'verified' and active_buildings %}
+      {% set location_values = values if values.get('previous_location_id') == report.location_id|string else {
+          'building': report.building_id, 'pin_x': report.pin_x, 'pin_y': report.pin_y,
+          'floor': report.floor, 'room': report.room} %}
+      <details class="coordinates location-editor" {% if values.get('previous_location_id') %}open{% endif %}>
+        <summary>Correct location</summary>
+        <form action="/reports/{{ report.id }}/location" class="form-stack" method="post">
+          {{ ui.csrf_field(csrf) }}
+          <input type="hidden" name="previous_location_id" value="{{ report.location_id }}">
+          {{ location_fields.editor(active_buildings, location_values) }}
+          <label>Reason for correction<textarea name="location_reason" rows="2" minlength="5" maxlength="500" required>{{ location_values.get('location_reason', '') }}</textarea></label>
+          <button class="button secondary" type="submit">Save location correction</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    {% if actor.role_code == 'reporter' and not flag %}
+    <section class="panel form-panel action-panel">
+      <h2>Still unresolved?</h2>
+      <form action="/reports/{{ report.id }}/flag" method="post" class="form-stack">
+        {{ ui.csrf_field(csrf) }}
+        <label>What still needs attention?<textarea name="reason" minlength="10" maxlength="1000" rows="3" required>{{ values.get('reason', '') }}</textarea></label>
+        <button class="button secondary" type="submit">{{ ui.icon('flag', 17) }} Flag for review</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

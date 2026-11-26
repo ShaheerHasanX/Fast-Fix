@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Settings · FASTFix{% endblock %}
+{% block location %}Settings{% endblock %}
+{% set names = {'accounts':'Accounts', 'categories':'Categories', 'buildings':'Buildings'} %}
+{% set singular = {'accounts':'account', 'categories':'category', 'buildings':'building'} %}
+{% macro role_input(current) %}
+<label>Role<select name="role" required>{% for key, label in roles.items() %}<option value="{{ key }}" {% if key == current %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro active_input(current) %}
+<label>State<select name="state" required><option value="active" {% if current %}selected{% endif %}>Active</option><option value="inactive" {% if not current %}selected{% endif %}>Inactive</option></select></label>
+{% endmacro %}
+{% macro bounds(current) %}
+<div class="field-grid">
+  <label>Left X<input type="number" name="x_min" min="0" max="1000" value="{{ current.get('x_min', '') }}" required></label>
+  <label>Right X<input type="number" name="x_max" min="0" max="1000" value="{{ current.get('x_max', '') }}" required></label>
+  <label>Bottom Y<input type="number" name="y_min" min="0" max="550" value="{{ current.get('y_min', '') }}" required></label>
+  <label>Top Y<input type="number" name="y_max" min="0" max="550" value="{{ current.get('y_max', '') }}" required></label>
+</div>
+{% endmacro %}
+{% block content %}
+<div class="page-heading"><div><h1>Settings</h1><p>Manage who uses FASTFix and how faults are classified and located.</p></div></div>
+<nav class="tabs" aria-label="Settings sections">
+  {% for key, name in names.items() %}<a href="/settings/{{ key }}" {% if key == section %}class="selected" aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{{ ui.feedback(error) }}
+<div class="settings-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>{{ names[section] }}</h2><p>{{ rows|length }} {{ 'record' if rows|length == 1 else 'records' }}</p></div></div>
+    {% if section == 'accounts' %}
+    <form action="/settings/accounts" method="get" class="filters settings-filter">
+      <label class="search-field"><span class="sr-only">Search accounts</span>{{ ui.icon('search', 19) }}<input type="search" name="q" value="{{ q }}" placeholder="Search accounts…" maxlength="100"></label>
+      <button class="button secondary" type="submit">Search</button>
+      {% if q %}<a class="reset-link" href="/settings/accounts">Clear</a>{% endif %}
+    </form>
+    {% endif %}
+    <div class="settings-list">
+      {% for row in rows %}
+      <details class="settings-entry" {% if values.get('entry_id') == row.id|string %}open{% endif %}>
+        <summary>
+          <span><strong>{{ row.full_name if section == 'accounts' else row.name }}</strong>
+          {% if section == 'accounts' %}<small>{{ row.email }} · {{ roles[row.role_code] }}</small>{% elif section == 'buildings' %}<small>X {{ row.x_min }}–{{ row.x_max }} · Y {{ row.y_min }}–{{ row.y_max }}</small>{% endif %}</span>
+          <span class="state-label"><span class="state-dot {% if row.active %}is-active{% endif %}"></span>{{ 'Active' if row.active else 'Inactive' }} {{ ui.icon('chevron', 16) }}</span>
+        </summary>
+        {% if section == 'accounts' and actor.id == row.id %}
+        <p class="field-hint">You are signed in to this account.</p>
+        {% else %}
+        <form method="post" action="/settings/{{ section }}/{{ row.id }}" class="form-stack inline-edit">
+          {{ ui.csrf_field(csrf) }}<input type="hidden" name="entry_id" value="{{ row.id }}">
+          {% set entry = values if values.get('entry_id') == row.id|string else row %}
+          {% if section == 'accounts' %}
+          {{ role_input(entry.get('role', row.role_code)) }}
+          {% else %}
+          <label>Name<input name="name" minlength="2" maxlength="{{ 50 if section == 'categories' else 60 }}" value="{{ entry.get('name', row.name) }}" required></label>
+          {% if section == 'buildings' %}{{ bounds(entry) }}{% endif %}
+          {% endif %}
+          {{ active_input(entry.get('state', 'active' if row.active else 'inactive') == 'active') }}
+          <button class="button secondary" type="submit">Save changes</button>
+        </form>
+        {% endif %}
+      </details>
+      {% else %}
+      <div class="empty"><h3>No {{ names[section]|lower }} found</h3></div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <h2>Add {{ 'an' if section == 'accounts' else 'a' }} {{ singular[section] }}</h2>
+    {% if section == 'buildings' %}<p class="field-hint">Bounds use the sample map. X runs 0–1000 from left to right and Y runs 0–550 from bottom to top.</p>{% endif %}
+    {% set data = values if not values.get('entry_id') else {} %}
+    <form method="post" action="/settings/{{ section }}/new" class="form-stack">
+      {{ ui.csrf_field(csrf) }}
+      {% if section == 'accounts' %}
+      <label>Full name<input name="full_name" minlength="2" maxlength="100" autocomplete="off" value="{{ data.get('full_name', '') }}" required></label>
+      <label>Email<input name="email" type="email" maxlength="254" autocomplete="off" value="{{ data.get('email', '') }}" required></label>
+      {{ role_input(data.get('role','responder')) }}
+      <label>Affiliation<select name="affiliation">{% for option in ['Staff','Student','Teacher'] %}<option value="{{ option }}" {% if data.get('affiliation','Staff') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+      <label>Password<input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><small class="field-hint">At least 10 characters</small></label>
+      {% else %}
+      <label>Name<input name="name" minlength="2" maxlength="{{ 50 if section == 'categories' else 60 }}" value="{{ data.get('name', '') }}" required></label>
+      {% if section == 'buildings' %}{{ bounds(data) }}{% endif %}
+      {{ active_input(data.get('state', 'active') == 'active') }}
+      {% endif %}
+      <button class="button primary" type="submit">{{ ui.icon('plus', 17) }} Add {{ singular[section] }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

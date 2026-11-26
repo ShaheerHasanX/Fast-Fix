@@ -1,0 +1,25 @@
+{% extends 'auth.html' %}
+{% block title %}Sign in · FASTFix{% endblock %}
+{% block auth_form %}
+<h1>Sign in to FASTFix</h1>
+<p class="muted auth-intro">Report campus faults or manage assigned repairs.</p>
+{{ ui.feedback(error) }}
+<form method="post" action="/login" class="form-stack">
+  {{ ui.csrf_field(csrf) }}
+  <label>Email address <input type="email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254" value="{{ email|default('') }}"></label>
+  <label>Password <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+  <button class="button primary" type="submit">Sign in {{ ui.icon('arrow', 19) }}</button>
+</form>
+<p class="auth-switch">New to FASTFix? <a href="/register">Create a reporter account</a></p>
+{% if demo %}
+<div class="demo-login">
+  <h2>Demo access</h2>
+  <form method="post" action="/demo">
+    {{ ui.csrf_field(csrf) }}
+    <button class="button subtle" name="role" value="reporter">Reporter</button>
+    <button class="button subtle" name="role" value="responder">Responder</button>
+    <button class="button subtle" name="role" value="admin">Admin</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

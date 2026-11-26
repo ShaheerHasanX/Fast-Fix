@@ -1,0 +1,52 @@
+{% import 'ui.html' as ui %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}FASTFix{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  {% block head %}{% endblock %}
+  <script src="/static/interface.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+{% if actor %}
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/reports" aria-label="FASTFix home">{{ ui.brand() }}</a>
+    <p class="brand-caption">Campus maintenance</p>
+    <nav class="side-nav" aria-label="Main navigation">
+      <a {% if nav == 'reports' %}class="selected" aria-current="page"{% endif %} href="/reports">{{ ui.icon('queue') }} <span>{{ 'My reports' if actor.role_code == 'reporter' else 'Assigned work' if actor.role_code == 'responder' else 'Report queue' }}</span></a>
+      {% if actor.role_code == 'reporter' %}
+      <a {% if nav == 'new' %}class="selected" aria-current="page"{% endif %} href="/reports/new">{{ ui.icon('plus') }} <span>Report a fault</span></a>
+      {% elif actor.role_code == 'admin' %}
+      <a {% if nav == 'insights' %}class="selected" aria-current="page"{% endif %} href="/insights">{{ ui.icon('chart') }} <span>Insights</span></a>
+      <a {% if nav == 'settings' %}class="selected" aria-current="page"{% endif %} href="/settings">{{ ui.icon('settings') }} <span>Settings</span></a>
+      {% endif %}
+    </nav>
+    <div class="side-bottom"><span class="campus-icon">{{ ui.icon('building', 17) }}</span><span><strong>FAST Campus</strong><small>Facilities & IT</small></span></div>
+  </aside>
+  <div class="workspace">
+    <header class="top-bar">
+      <div class="top-path"><span>FASTFix</span>{{ ui.icon('chevron', 14) }}<strong>{% block location %}Workspace{% endblock %}</strong></div>
+      <div class="profile">
+        <span class="avatar" aria-hidden="true">{{ actor.full_name.split()[0][0]|upper }}{% if actor.full_name.split()|length > 1 %}{{ actor.full_name.split()[-1][0]|upper }}{% endif %}</span>
+        <span class="profile-name"><strong>{{ actor.full_name }}</strong><small>{{ roles[actor.role_code] }}</small></span>
+        <form action="/logout" method="post">{{ ui.csrf_field(csrf) }}<button class="icon-button sign-out" aria-label="Sign out" title="Sign out">{{ ui.icon('logout', 19) }}</button></form>
+      </div>
+    </header>
+    <main id="main-content" class="main">
+      {{ ui.feedback(flash, 'success') }}
+      {% block content %}{% endblock %}
+      <footer class="footer">FASTFix <span>·</span> Campus Fault Reporting and Response System</footer>
+    </main>
+  </div>
+</div>
+{% else %}
+<main id="main-content">{% block public %}{% endblock %}</main>
+{% endif %}
+</body>
+</html>

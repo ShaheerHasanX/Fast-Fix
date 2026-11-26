@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Report queue' if actor.role_code == 'admin' else 'My reports' if actor.role_code == 'reporter' else 'Assigned work' }} · FASTFix{% endblock %}
+{% block location %}{{ 'Report queue' if actor.role_code == 'admin' else 'My reports' if actor.role_code == 'reporter' else 'Assigned work' }}{% endblock %}
+{% block content %}
+{% set admin = actor.role_code == 'admin' %}
+{% set reporter = actor.role_code == 'reporter' %}
+{% set labels = [('submitted', 'New reports', 'inbox', 'blue', 'submitted'), ('working', 'Active work', 'clock', 'amber', 'working'), ('review', 'To verify', 'review', 'violet', 'awaiting_verification'), ('verified', 'Verified', 'checked', 'green', 'verified')] %}
+{% if not admin and not reporter %}
+  {% set labels = [('total', 'All assigned', 'inbox', 'blue', ''), ('working', 'Active work', 'clock', 'amber', 'working'), ('review', 'Awaiting review', 'review', 'violet', 'awaiting_verification'), ('verified', 'Verified', 'checked', 'green', 'verified')] %}
+{% endif %}
+<div class="page-heading">
+  <div>
+    <h1>{{ 'Report queue' if admin else 'My reports' if reporter else 'Assigned work' }}</h1>
+    <p>{{ 'Triage campus faults, assign responders, and verify repairs.' if admin else 'Follow your campus fault reports and see the latest updates.' if reporter else 'Review your assignments, record progress, and submit repair evidence.' }}</p>
+  </div>
+  {% if reporter %}<a class="button primary" href="/reports/new">{{ ui.icon('plus', 19) }} Report a fault</a>
+  {% elif admin %}<a class="button secondary" href="/insights">{{ ui.icon('chart', 19) }} View insights</a>{% endif %}
+</div>
+<div class="summary-grid">
+  {% for key, label, icon, tone, filter_value in labels %}
+  <a class="summary-card {% if filter_value and filters.status == filter_value %}active{% endif %}" href="{{ href('/reports', status=filter_value) }}">
+    <span class="summary-icon {{ tone }}">{{ ui.icon(icon, 20) }}</span>
+    <span class="summary-copy"><span>{{ label }}</span><strong>{{ counts[key] }}</strong></span>
+    {{ ui.icon('diagonal', 16) }}
+  </a>
+  {% endfor %}
+</div>
+<section class="panel queue-panel" aria-labelledby="list-title">
+  <div class="panel-heading">
+    <div><h2 id="list-title">{{ 'Campus reports' if admin else 'Your reports' if reporter else 'Your assignments' }}</h2><p>{{ total }} {{ 'record' if total == 1 else 'records' }}{% if filters.q or filters.status or filters.priority or filters.building or filters.flagged %} match your filters{% endif %}</p></div>
+    {% if counts.flagged and (admin or reporter) %}
+    <a class="flag-link {% if filters.flagged %}flag-selected{% endif %}" href="{{ href('/reports', flagged='' if filters.flagged else '1') }}">{{ ui.icon('flag', 16) }} {{ counts.flagged }} flagged</a>
+    {% endif %}
+  </div>
+  <form action="/reports" method="get" class="filters">
+    <label class="search-field"><span class="sr-only">Search reports</span>{{ ui.icon('search', 19) }}<input type="search" name="q" placeholder="Search reports…" value="{{ filters.q }}" maxlength="100"></label>
+    <label><span class="sr-only">Status</span><select name="status"><option value="">All statuses</option>{% for key, value in statuses.items() %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ value }}</option>{% endfor %}<option value="working" {% if filters.status == 'working' %}selected{% endif %}>Active work</option></select></label>
+    <label><span class="sr-only">Priority</span><select name="priority"><option value="">All priorities</option>{% for key, value in priorities.items() %}<option value="{{ key }}" {% if filters.priority == key %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Building</span><select name="building"><option value="">All buildings</option>{% for b in buildings %}<option value="{{ b.id }}" {% if filters.building == b.id|string %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></label>
+    {% if filters.flagged %}<input type="hidden" name="flagged" value="1">{% endif %}
+    <button class="button secondary" type="submit">Apply</button>
+    {% if filters.q or filters.status or filters.priority or filters.building or filters.flagged %}<a class="reset-link" href="/reports">Clear</a>{% endif %}
+  </form>
+  {% if reports %}
+  <div class="table-wrap">
+    <table class="report-table">
+      <thead><tr><th scope="col">Report</th><th scope="col">Location</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">{{ 'Responder' if admin else 'Reported' }}</th><th scope="col"><span class="sr-only">Open report</span></th></tr></thead>
+      <tbody>
+        {% set category_icons = {'Electrical': ('bolt','amber'), 'IT & Network': ('wifi','blue'), 'Furniture': ('desk','violet'), 'Plumbing': ('drop','green'), 'Cooling & Ventilation': ('wind','blue')} %}
+        {% for row in reports %}
+        {% set visual = category_icons.get(row.category, ('tool','neutral')) %}
+        <tr>
+          <td><div class="report-cell"><span class="report-icon {{ visual[1] }}">{{ ui.icon(visual[0], 19) }}</span><span><a class="report-title" href="/reports/{{ row.id }}">{{ row.title }}</a><small>{{ row.id|report_code }} <span>·</span> {{ row.category }}{% if row.has_open_flag %} <span class="inline-flag" title="Open reporter flag" role="img" aria-label="Flagged">{{ ui.icon('flag', 13) }}</span>{% endif %}</small></span></div></td>
+          <td><strong>{{ row.building }}</strong>{% if row.room or row.floor %}<small>{{ row.room or row.floor }}</small>{% endif %}</td>
+          <td>{{ ui.priority_label(row.priority) }}</td>
+          <td>{{ ui.status_label(row.status) }}</td>
+          <td>{% if admin %}{{ row.responder if row.status != 'submitted' and row.responder else 'Unassigned' }}{% else %}{{ row.created_at|date }}{% endif %}</td>
+          <td><a class="row-link" href="/reports/{{ row.id }}" aria-label="Open {{ row.id|report_code }}">{{ ui.icon('chevron', 16) }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>Showing {{ (page - 1) * page_size + 1 }}–{{ (page - 1) * page_size + reports|length }} of {{ total }}</span>
+    {% if pages > 1 %}
+    <nav aria-label="Report pages">
+      {% if page > 1 %}<a class="button subtle" href="{{ href('/reports', page=page-1, **filters) }}">Previous</a>{% endif %}
+      <span>Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}<a class="button subtle" href="{{ href('/reports', page=page+1, **filters) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="empty">{{ ui.icon('inbox', 27) }}<h3>No reports to show</h3><p>{{ 'Try clearing the filters.' if filters.q or filters.status or filters.priority or filters.building or filters.flagged else 'Reports will appear here once they are available.' }}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

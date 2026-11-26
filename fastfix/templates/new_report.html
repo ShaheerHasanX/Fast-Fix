@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% import 'location_fields.html' as location_fields %}
+{% block title %}Report a fault · FASTFix{% endblock %}
+{% block location %}Report a fault{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js" defer></script>
+<script src="/static/campus-map.js" defer></script>
+{% endblock %}
+{% block content %}
+<a class="back-link" href="/reports">{{ ui.icon('back', 18) }} My reports</a>
+<div class="page-heading"><div><h1>Report a fault</h1><p>Describe the issue and show the response team exactly where to find it.</p></div></div>
+{{ ui.feedback(error) }}
+{% if not categories or not buildings %}
+{{ ui.feedback('Reporting is unavailable until an admin enables at least one category and building.') }}
+{% endif %}
+<form method="post" action="/reports/new" enctype="multipart/form-data" class="report-form" data-report-form>
+  {{ ui.csrf_field(csrf) }}
+  <section class="panel form-panel">
+    <div class="form-heading"><span class="summary-icon blue">{{ ui.icon('tool', 20) }}</span><div><h2>Fault details</h2><p>What needs attention?</p></div></div>
+    <div class="form-stack">
+      <label>Title <input name="title" placeholder="e.g. Projector won’t turn on" value="{{ values.get('title', '') }}" minlength="5" maxlength="100" required></label>
+      <label>Category
+        <select name="category" aria-label="Category" required><option value="">Choose a category</option>{% for c in categories %}<option value="{{ c.id }}" {% if values.get('category') == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Description<textarea name="description" rows="4" minlength="12" maxlength="2000" placeholder="What happened, and what should the responder look for?" required>{{ values.get('description', '') }}</textarea></label>
+      {{ ui.photo_field('Photo of the fault', 'before-photo') }}
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <div class="form-heading"><span class="summary-icon blue">{{ ui.icon('pin', 20) }}</span><div><h2>Fault location</h2><p>Choose a building and place a pin on the sample campus map.</p></div></div>
+    <div class="form-stack">
+      {{ location_fields.editor(buildings, values) }}
+    </div>
+  </section>
+  <div class="form-actions">
+    <a class="button secondary" href="/reports">Cancel</a>
+    <button type="submit" class="button primary" {% if not categories or not buildings %}disabled{% endif %}>Submit report {{ ui.icon('arrow', 18) }}</button>
+  </div>
+</form>
+{% endblock %}

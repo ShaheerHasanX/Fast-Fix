@@ -1,0 +1,8 @@
+.env*
+.venv
+.photos
+tests
+scripts
+sql
+docs
+compose.yaml

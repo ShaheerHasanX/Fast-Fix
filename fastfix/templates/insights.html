@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Insights · FASTFix{% endblock %}
+{% block location %}Insights{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Maintenance insights</h1><p>Track pending work, time to respond, and recurring faults across campus.</p></div></div>
+<div class="summary-grid">
+  {% for key, label, icon, tone in [('pending','Pending reports','inbox','blue'), ('assignment','Avg. to assign','clock','amber'), ('response','Avg. first response','tool','violet'), ('repair','Avg. to repair','checked','green')] %}
+  <div class="summary-card"><span class="summary-icon {{ tone }}">{{ ui.icon(icon, 20) }}</span><span class="summary-copy"><span>{{ label }}</span><strong>{{ metrics[key] if key == 'pending' else metrics[key]|duration }}</strong></span></div>
+  {% endfor %}
+</div>
+<div class="insights-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Pending by building</h2><p>{{ metrics.unassigned }} unassigned · {{ metrics.review }} awaiting verification</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Building</th><th scope="col">Pending</th><th scope="col">To verify</th><th scope="col">Flagged</th></tr></thead><tbody>
+    {% for row in locations %}<tr><td><strong>{{ row.building }}</strong></td><td>{{ row.pending }}</td><td>{{ row.review }}</td><td>{{ row.flagged }}</td></tr>
+    {% else %}<tr><td colspan="4">Pending work will appear when reports are submitted.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Responder workload</h2><p>Open assignments by responder</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Responder</th><th scope="col">Open</th><th scope="col">To verify</th><th scope="col">Returned</th></tr></thead><tbody>
+    {% for row in workload %}<tr><td><strong>{{ row.full_name }}</strong>{% if not row.active %}<small>Inactive</small>{% endif %}</td><td>{{ row.open_jobs }}</td><td>{{ row.awaiting_verification }}</td><td>{{ row.returned_jobs }}</td></tr>
+    {% else %}<tr><td colspan="4">Add responders to see workload.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Recurring faults</h2><p>Two or more reports in the same category and building</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Category</th><th scope="col">Building</th><th scope="col">Total</th><th scope="col">Pending</th></tr></thead><tbody>
+    {% for row in recurring %}<tr><td><strong>{{ row.category }}</strong></td><td>{{ row.building }}</td><td>{{ row.total }}</td><td>{{ row.pending }}</td></tr>
+    {% else %}<tr><td colspan="4">No recurring faults recorded yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Response and repair times</h2><p>Response and repair start at assignment. Assignment and verification are measured from submission.</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Category</th><th scope="col">Assign</th><th scope="col">Respond</th><th scope="col">Repair</th><th scope="col">Verify</th></tr></thead><tbody>
+    {% for row in timings %}
+    <tr><td><strong>{{ row.category }}</strong></td><td>{{ row.assignment|duration }}{% if row.assigned %}<small>{{ row.assigned }} reports</small>{% endif %}</td><td>{{ row.response|duration }}{% if row.responded %}<small>{{ row.responded }} reports</small>{% endif %}</td><td>{{ row.repair|duration }}{% if row.repaired %}<small>{{ row.repaired }} reports</small>{% endif %}</td><td>{{ row.verification|duration }}{% if row.verified %}<small>{{ row.verified }} reports</small>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5">Times appear as reports reach each milestone.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+{% endblock %}

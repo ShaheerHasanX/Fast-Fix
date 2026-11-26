@@ -1,0 +1,24 @@
+{% macro editor(buildings, values) -%}
+<label>Building
+  <select name="building" aria-label="Building" required>
+    <option value="">Choose a building</option>
+    {% for b in buildings %}<option value="{{ b.id }}" {% if values.get('building', '')|string == b.id|string %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+  </select>
+</label>
+<div>
+  <div id="campus-map" class="campus-map" data-map="edit" data-buildings='{{ buildings|tojson }}' aria-label="Interactive sample campus map"></div>
+  <p class="map-message" id="map-message" aria-live="polite">Select a building on the map or from the list.</p>
+</div>
+<details class="coordinates">
+  <summary>Enter map coordinates manually</summary>
+  <p class="field-hint" id="bounds"></p>
+  <div class="field-grid">
+    <label>Pin X<input name="pin_x" type="number" min="0" max="1000" step="1" value="{{ values.get('pin_x', '') }}" inputmode="numeric" aria-describedby="bounds"></label>
+    <label>Pin Y<input name="pin_y" type="number" min="0" max="550" step="1" value="{{ values.get('pin_y', '') }}" inputmode="numeric" aria-describedby="bounds"></label>
+  </div>
+</details>
+<div class="field-grid">
+  <label>Floor <small>Optional</small><input name="floor" placeholder="e.g. Ground floor" maxlength="24" value="{{ values.get('floor') or '' }}"></label>
+  <label>Room <small>Optional</small><input name="room" placeholder="e.g. Lab L-02" maxlength="40" value="{{ values.get('room') or '' }}"></label>
+</div>
+{%- endmacro %}

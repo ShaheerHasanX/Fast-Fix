@@ -1,0 +1,22 @@
+{% extends 'auth.html' %}
+{% block title %}Create an account · FASTFix{% endblock %}
+{% block auth_form %}
+{% set data = values|default({}) %}
+<h1>Create an account</h1>
+<p class="muted auth-intro">Register as a student or teacher to submit campus reports.</p>
+{{ ui.feedback(error) }}
+<form method="post" action="/register" class="form-stack">
+  {{ ui.csrf_field(csrf) }}
+  <label>Full name <input name="full_name" minlength="2" maxlength="100" autocomplete="name" value="{{ data.get('full_name', '') }}" required></label>
+  <label>Email address <input type="email" name="email" maxlength="254" autocomplete="email" value="{{ data.get('email', '') }}" required></label>
+  <label>Campus affiliation
+    <select name="affiliation" required>
+      <option value="">Select affiliation</option>
+      {% for value in ['Student', 'Teacher'] %}<option value="{{ value }}" {% if data.get('affiliation') == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Password <input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" aria-describedby="password-help" required><small class="field-hint" id="password-help">At least 10 characters</small></label>
+  <button class="button primary" type="submit">Create account {{ ui.icon('arrow', 19) }}</button>
+</form>
+<p class="auth-switch">Already registered? <a href="/login">Sign in</a></p>
+{% endblock %}

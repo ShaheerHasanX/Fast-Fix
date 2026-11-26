@@ -1,0 +1,1 @@
+"""FASTFix campus fault reporting."""
